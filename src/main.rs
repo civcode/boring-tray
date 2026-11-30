@@ -5,6 +5,8 @@ mod model;
 #[cfg(windows)]
 mod backend;
 #[cfg(windows)]
+mod icon;
+#[cfg(windows)]
 mod tray;
 
 #[cfg(windows)]

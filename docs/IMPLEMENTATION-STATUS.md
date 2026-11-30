@@ -26,3 +26,7 @@ Fix for the reported Status unavailable with a hostname:port tunnel name. The fr
 ## v0.0.3 name compatibility
 
 Removed the artificial allowlist and 128-byte name limit; kept upstream constraints and control-character rejection. Added literal menu label escaping, exact-name bulk selection, regression tests and expanded Windows backend fixture. Backend unchanged. Live menu and SSH operations still need Windows desktop validation.
+
+### Dedicated tray icon
+
+Replaced the generic Windows application icon with a blue tunnel glyph rendered as a native, DPI-sized HICON (no new dependency or external asset). Both shell registration and window class use the owned handle. The icon is retained for Explorer recreation and destroyed once during shutdown. Tests cover bitmap structure and actual Win32 icon creation at 16/24/32/48/64px; desktop visibility remains a manual test. No executable file icon resource is embedded yet.

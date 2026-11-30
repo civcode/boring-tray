@@ -1,5 +1,6 @@
 //! Native Win32 tray prototype. UI owns all HWND/HMENU state; one worker owns CLI work.
 use crate::backend::{self, Request, ResultSnapshot};
+use crate::icon::Icon;
 use crate::model::{menu_label, Status, Tunnel};
 use std::cell::{Cell, RefCell};
 use std::mem::{size_of, zeroed};
@@ -35,6 +36,7 @@ thread_local! {
     static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
     static TASKBAR_CREATED: Cell<u32> = const { Cell::new(0) };
     static MENU_OPEN: Cell<bool> = const { Cell::new(false) };
+    static TRAY_ICON: Cell<HICON> = const { Cell::new(null_mut()) };
 }
 
 fn wide(text: &str) -> Vec<u16> {
@@ -96,7 +98,8 @@ unsafe fn notify(hwnd: HWND, action: NOTIFY_ICON_MESSAGE) -> bool {
     data.uID = 1;
     data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
     data.uCallbackMessage = TRAY;
-    data.hIcon = LoadIconW(null_mut(), IDI_APPLICATION); // Shared system icon.
+    data.hIcon = TRAY_ICON.with(Cell::get);
+    if action != NIM_DELETE && data.hIcon.is_null() { return false; }
     for (dest, src) in data.szTip.iter_mut().zip(wide("Boring Tray")) { *dest = src; }
     Shell_NotifyIconW(action, &data) != 0
 }
@@ -246,6 +249,12 @@ pub fn run() {
             info(null_mut(), "Boring Tray is already running. Check the notification area.");
             return;
         }
+        let Some(icon) = Icon::new() else {
+            info(null_mut(), "Cannot create Boring Tray's native icon.");
+            CloseHandle(mutex);
+            return;
+        };
+        TRAY_ICON.with(|slot| slot.set(icon.handle()));
         let (tx, requests) = mpsc::sync_channel(1);
         let (results, rx) = mpsc::sync_channel(1);
         let worker = thread::spawn(move || {
@@ -260,6 +269,7 @@ pub fn run() {
         let instance = GetModuleHandleW(null());
         let mut wc: WNDCLASSW = zeroed();
         wc.hInstance = instance;
+        wc.hIcon = icon.handle();
         wc.lpfnWndProc = Some(window_proc);
         wc.lpszClassName = class.as_ptr();
         TASKBAR_CREATED.with(|m| m.set(RegisterWindowMessageW(wide("TaskbarCreated").as_ptr())));
@@ -282,12 +292,16 @@ pub fn run() {
                     TranslateMessage(&message);
                     DispatchMessageW(&message);
                 }
+                // Also clean up if the message loop exits unexpectedly.
+                if IsWindow(hwnd) != 0 { DestroyWindow(hwnd); }
             }
             UnregisterClassW(class.as_ptr(), instance);
         }
         // Dropping the channels wakes an idle worker and prevents a blocked send.
         STATE.with(|slot| { slot.borrow_mut().take(); });
         let _ = worker.join();
+        TRAY_ICON.with(|slot| slot.set(null_mut()));
+        drop(icon);
         CloseHandle(mutex);
     }
 }
