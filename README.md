@@ -2,52 +2,30 @@
 
 **Boring by design.**
 
-A planned lightweight, native Windows system tray frontend for [boring](https://github.com/alebeck/boring) SSH tunnels, inspired by [Tunnel Launcher (fyne-tunnels)](https://github.com/mevdschee/fyne-tunnels).
+A lightweight native Windows system tray frontend for [boring](https://github.com/alebeck/boring), inspired by [Tunnel Launcher (fyne-tunnels)](https://github.com/mevdschee/fyne-tunnels).
 
-> Project status: design and specification phase. No executable, installation package or CI workflow yet.
+> Experimental v0.0.1 source. Build and live Windows validation pending. Do not use for critical tunnels yet.
 
-## Goals
+## Development builds
 
-- Familiar one-click tray controls and clear per-tunnel status.
-- Small native Win32 interface, written in Rust.
-- Established SSH backend, used unchanged and independently of the GUI.
-- Low memory/CPU consumption and reliable long-running operation.
-- Free, open source and portable for Windows 10/11 x64.
-- No Qt, Slint, Fyne, Electron, Tauri, WebView or other GUI runtime.
+See [GitHub Actions](https://github.com/civcode/boring-tray/actions/workflows/build.yml). When a build succeeds, download the boring-tray-windows-x64 artifact, extract the inner ZIP, and keep boring-tray.exe and boring.exe together. GitHub may require login for Actions artifacts. No stable GitHub Release yet.
 
-## Planned experience
+## Prototype behavior
 
-Start Boring Tray, click its notification-area icon and toggle configured tunnels. Open the management window to view tunnel details and diagnostics, or edit the existing boring configuration. Closing the frontend should leave independently running tunnels alone, subject to Windows backend validation.
-
-The backend reads its own TOML configuration (by default ~/.boring.toml on Windows, with BORING_CONFIG override). SSH handling and reconnection belong to boring, not the tray frontend. A later increment aims to add native graphical configuration editing; the initial MVP prioritizes safe, dependable tray controls.
-
-## Architecture
-
-```text
-boring-tray.exe (Rust / Win32)
-          |
-          | documented CLI
-          v
-boring.exe / upstream daemon
-          |
-          v
-       SSH servers
-```
+- Click the native Windows tray icon to see configured tunnels and toggle each safe tunnel name.
+- Open/close all, refresh, edit existing backend configuration in Notepad, view diagnostic status, exit without intentionally stopping the backend.
+- Uses boring's default config at ~/.boring.toml or BORING_CONFIG override.
+- **Isolated backend:** this version uses a dedicated version-specific daemon socket and log in the user's temporary directory, not the default boring CLI daemon. This prevents a different CLI version from being restarted. Close the prior version's tunnels before upgrading. Existing default-CLI tunnels remain separate and may conflict on local ports.
+- A missing configuration is shown as an empty list; edit configuration creates a commented file if missing. See [boring configuration docs](https://github.com/alebeck/boring).
+- Experimental restrictions: simple ASCII tunnel names only, conservative list parser, system icon, no management window or GUI config editor, no verified host/agent or soak testing yet.
 
 ## Documentation
 
-| Document | Contents |
-|---|---|
-| [Project specification](docs/SPECIFICATION.md) | Requirements, UX, backend contract, architecture, acceptance criteria |
-| [Build and release](docs/BUILD-RELEASE.md) | Compiler, dependencies, Windows packaging, CI policy |
-| [Test plan](docs/TEST-PLAN.md) | Automated tests, Windows acceptance, memory and reliability soak |
+- [Project specification](docs/SPECIFICATION.md)
+- [Backend contract and known prototype limitations](docs/BACKEND-CONTRACT.md)
+- [Build and release design](docs/BUILD-RELEASE.md)
+- [Validation and reliability plan](docs/TEST-PLAN.md)
 
-## Development and distribution
+The prototype uses Rust and Microsoft's low-level windows-sys bindings, not a GUI framework. Windows 10/11 x64 is the design target. Current CI builds development artifacts on main pushes and manual dispatch; stable tag releases are deferred until acceptance testing. The initial CI run generates Cargo.lock if absent and uploads it for review/commit.
 
-Rust stable with the MSVC Windows x64 target and Microsoft's windows crate is the selected design baseline. GitHub Actions on main-branch pushes, release-tag pushes and manual dispatch is authorized for this repository; no workflow is installed yet. Prefer local validation where practical.
-
-Future downloadable releases: [GitHub Releases](https://github.com/civcode/boring-tray/releases). The planned ZIP contains the frontend, pinned boring backend, documentation, build information and license notices, with a SHA-256 checksum. No developer toolchain should be required to use it.
-
-## License and attribution
-
-MIT is the intended frontend license; the formal license file and copyright notice will be finalized before software distribution. Boring Tray is independent of upstream boring and Tunnel Launcher. The upstream backend retains its own MIT license and third-party notices. Tunnel Launcher serves as UX inspiration, not a bundled GUI implementation.
+MIT licensed; upstream boring and its dependencies retain their own licenses. Boring Tray is independent of both upstream projects.

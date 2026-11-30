@@ -1,0 +1,5 @@
+# Source pin for the experimental Windows build.
+version = "0.18.2"
+tag = "v0.18.2"
+commit = "1aaf34319f159d5a3dd8b4f6ddf98ed7589abe89"
+repository = "https://github.com/alebeck/boring"

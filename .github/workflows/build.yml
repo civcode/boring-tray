@@ -1,0 +1,87 @@
+name: Windows development build
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.cargo/**'
+      - 'backend-pin.toml'
+      - 'scripts/**'
+      - '.github/workflows/build.yml'
+      - 'LICENSE'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-dev-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install Rust target
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          rustup target add x86_64-pc-windows-msvc --toolchain stable
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          rustc +stable --version
+          cargo +stable --version
+      - name: Generate initial lockfile if absent, test and build
+        shell: pwsh
+        run: |
+          if (!(Test-Path Cargo.lock)) {
+            cargo +stable generate-lockfile
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          cargo +stable test --locked --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo +stable build --release --locked --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: alebeck/boring
+          ref: 1aaf34319f159d5a3dd8b4f6ddf98ed7589abe89
+          path: upstream
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version-file: upstream/go.mod
+          cache-dependency-path: upstream/go.sum
+      - name: Build pinned upstream for Windows
+        shell: pwsh
+        working-directory: upstream
+        run: |
+          $expected = '1aaf34319f159d5a3dd8b4f6ddf98ed7589abe89'
+          if ((git rev-parse HEAD).Trim() -ne $expected) { throw 'Backend pin mismatch' }
+          go version
+          go mod verify
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # Shallow SHA checkout may lack tag metadata; set exactly the same ldflags as upstream script.
+          $module = (go list -m).Trim()
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:GOOS = 'windows'
+          $env:GOARCH = 'amd64'
+          go build -mod=readonly -ldflags "-X $module/internal/buildinfo.Version=0.18.2 -X $module/internal/buildinfo.Commit=1aaf343" -o dist/boring.exe ./cmd/boring
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((& .\dist\boring.exe version).Trim() -ne 'boring 0.18.2') { throw 'Unexpected backend version' }
+      - name: Package development ZIP and notices
+        shell: pwsh
+        run: ./scripts/package.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: boring-tray-windows-x64
+          path: |
+            dist/*.zip
+            dist/*.sha256
+            Cargo.lock
+          if-no-files-found: error
+          retention-days: 14
