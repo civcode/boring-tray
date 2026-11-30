@@ -138,20 +138,7 @@ jobs:
           Copy-Item scripts/name_match_test.go upstream/cmd/boring/tray_name_match_test.go
           Push-Location upstream
           try {
-            go test ./cmd/boring -run '^TestTrayLiteralNames
-      - name: Package development ZIP and notices
-        shell: pwsh
-        run: ./scripts/package.ps1
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: boring-tray-windows-x64
-          path: |
-            dist/*.zip
-            dist/*.sha256
-            Cargo.lock
-          if-no-files-found: error
-          retention-days: 14
- -count=1 -v
+            go test ./cmd/boring -run '^TestTrayLiteralNames$' -count=1 -v
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           } finally {
             Pop-Location
