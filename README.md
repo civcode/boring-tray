@@ -25,6 +25,8 @@ See [GitHub Actions](https://github.com/civcode/boring-tray/actions/workflows/bu
 - [Backend contract and known prototype limitations](docs/BACKEND-CONTRACT.md)
 - [Build and release design](docs/BUILD-RELEASE.md)
 - [Validation and reliability plan](docs/TEST-PLAN.md)
+- [Implementation status](docs/IMPLEMENTATION-STATUS.md)
+- [First Windows test and configuration examples](docs/FIRST-TEST.md)
 
 The prototype uses Rust and Microsoft's low-level windows-sys bindings, not a GUI framework. Windows 10/11 x64 is the design target. Current CI builds development artifacts on main pushes and manual dispatch; stable tag releases are deferred until acceptance testing. Cargo.lock is committed and CI uses locked Cargo dependencies.
 

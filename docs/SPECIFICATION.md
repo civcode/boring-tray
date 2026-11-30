@@ -1,6 +1,8 @@
 # Boring Tray — project specification
 
-**Revision:** 0.1 (design baseline) · **Date:** 2026-11-30 · **Status:** proposed, pre-implementation
+**Revision:** 0.1 (design baseline) · **Date:** 2026-11-30 · **Status:** intended v0.1 design baseline; experimental implementation exists
+
+The v0.0.1 prototype has narrower scope and explicit deviations described in [implementation status](IMPLEMENTATION-STATUS.md) and [backend contract](BACKEND-CONTRACT.md). These do not imply that the complete v0.1 requirements have been met.
 
 ## 1. Purpose
 
