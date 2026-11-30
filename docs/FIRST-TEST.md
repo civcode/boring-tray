@@ -23,7 +23,7 @@ remote = "localhost:9000"
 mode = "local"
 ```
 
-This corresponds to an SSH local forwarding rule (-L 127.0.0.1:9000:localhost:9000) via dev-server. Replace the sample host and endpoints with your actual test configuration. The frontend accepts simple names starting with an ASCII letter/digit and containing only ASCII letters, digits, dot, underscore or hyphen. An unexpected table format disables controls.
+This corresponds to an SSH local forwarding rule (-L 127.0.0.1:9000:localhost:9000) via dev-server. Replace the sample host and endpoints with your actual test configuration. The frontend accepts simple names starting with an ASCII letter/digit and containing only ASCII letters, digits, dot, colon, underscore or hyphen (colon supported from v0.0.2). An unexpected table format disables controls.
 
 For a SOCKS proxy, use mode = "socks" and the desired loopback local address; no remote address is required. Review the [pinned upstream README](https://github.com/alebeck/boring/blob/1aaf34319f159d5a3dd8b4f6ddf98ed7589abe89/README.md) for all modes.
 

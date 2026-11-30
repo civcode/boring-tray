@@ -18,3 +18,7 @@ Design adjustments: windows-sys rather than higher-level windows crate for direc
 - Toolchains reported by build: Rust 1.100.1, Go 1.25.0 windows/amd64. Cargo.lock committed; Rust stable toolchain still floats in CI.
 - Imported tray DLLs inspected; no Visual C++ redistributable DLL detected. Clean-machine execution not yet tested.
 - No GUI execution, SSH traffic, memory or CPU benchmark has been performed. See [first Windows test](FIRST-TEST.md).
+
+## v0.0.2 follow-up
+
+Fix for the reported Status unavailable with a hostname:port tunnel name. The frontend now accepts literal colons, shows an explicit diagnostic for unsupported names, clears stale errors on successful refresh, and includes a regression test with the reported name format. The Windows fixture uses the same TOML shape. Build and live Windows confirmation are separate; the results above refer to v0.0.1.

@@ -4,7 +4,7 @@
 
 A lightweight native Windows system tray frontend for [boring](https://github.com/alebeck/boring), inspired by [Tunnel Launcher (fyne-tunnels)](https://github.com/mevdschee/fyne-tunnels).
 
-> Experimental v0.0.1. Initial Windows CI compilation succeeded; live Windows tray and SSH validation are still pending. Do not use for critical tunnels yet.
+> Experimental v0.0.2. Initial Windows CI compilation succeeded; live Windows tray and SSH validation are still pending. Do not use for critical tunnels yet.
 
 ## Development builds
 
@@ -17,7 +17,7 @@ See [GitHub Actions](https://github.com/civcode/boring-tray/actions/workflows/bu
 - Uses boring's default config at ~/.boring.toml or BORING_CONFIG override.
 - **Isolated backend:** this version uses a dedicated version-specific daemon socket and log in the user's temporary directory, not the default boring CLI daemon. This prevents a different CLI version from being restarted. Close the prior version's tunnels before upgrading. Existing default-CLI tunnels remain separate and may conflict on local ports.
 - A missing configuration is shown as an empty list; edit configuration creates a commented file if missing. See [boring configuration docs](https://github.com/alebeck/boring).
-- Experimental restrictions: simple ASCII tunnel names only, conservative list parser, system icon, no management window or GUI config editor, no verified host/agent or soak testing yet.
+- Experimental restrictions: simple ASCII tunnel names (including hostname:port) only, conservative list parser, system icon, no management window or GUI config editor, no verified host/agent or soak testing yet.
 
 ## Documentation
 

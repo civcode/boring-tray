@@ -67,9 +67,7 @@ fn update() {
                 match snapshot.tunnels {
                     Ok(rows) => {
                         s.rows = Some(rows);
-                        if let Some(error) = snapshot.action_error {
-                            s.error = error;
-                        }
+                        s.error = snapshot.action_error.unwrap_or_default();
                     }
                     Err(error) => {
                         s.rows = None;
@@ -197,8 +195,8 @@ unsafe fn show_menu(hwnd: HWND) {
             let status = STATE.with(|slot| slot.borrow().as_ref()
                 .map(|s| if s.error.is_empty() { "No recorded error.".into() } else { s.error.clone() })
                 .unwrap_or_default());
-            info(hwnd, &format!("Experimental build 0.0.1\n{status}\n\nBackend log: {}\n\nThis build uses a separate version-specific backend daemon.",
-                backend::log_path().display()));
+            info(hwnd, &format!("Experimental build {}\n{status}\n\nBackend log: {}\n\nThis build uses a separate version-specific backend daemon.",
+                env!("CARGO_PKG_VERSION"), backend::log_path().display()));
         }
         EXIT if still_current => { DestroyWindow(hwnd); }
         n if n >= FIRST_TUNNEL && still_current => {

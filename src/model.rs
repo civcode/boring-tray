@@ -18,7 +18,7 @@ pub struct Tunnel {
 pub fn safe_name(name: &str) -> bool {
     name.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
         && name.len() <= 128
-        && name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
+        && name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b':'))
 }
 
 fn uptime(s: &str) -> bool {
@@ -68,10 +68,13 @@ pub fn parse_list(raw: &str) -> Result<Vec<Tunnel>, String> {
             header = true;
             continue;
         }
-        if !header || fields.len() != 6 || !safe_name(fields[1])
+        if !header || fields.len() != 6
             || !matches!(fields[3], "->" | "<-")
             || !seen.insert(fields[1].to_owned()) || result.len() >= 200 {
             return Err(bad());
+        }
+        if !safe_name(fields[1]) {
+            return Err("Unsupported tunnel name. Use ASCII letters, digits, dot, colon, underscore or hyphen, starting with a letter or digit (max 128 bytes).".into());
         }
         let status = match fields[0] {
             "closed" => Status::Closed,
@@ -140,14 +143,22 @@ mod tests {
         let rows = parse_list(&raw).expect("parse real CLI fixture");
         assert_eq!(rows.len(), 3);
         assert!(rows.iter().all(|row| row.status == Status::Closed));
-        assert!(rows.iter().any(|row| row.name == "dev" && row.group.as_deref() == Some("default")));
+        assert!(rows.iter().any(|row| row.name == "oberon.local:8081" && row.group.as_deref() == Some("default")));
         assert!(rows.iter().any(|row| row.name == "prod" && row.group.as_deref() == Some("work")));
         assert!(rows.iter().any(|row| row.name == "proxy" && row.group.as_deref() == Some("work")));
     }
 
     #[test]
+    fn host_port_name_regression() {
+        let rows = parse_list("Status  Name  Local    Remote  Via\nclosed  oberon.local:8081  8081  ->  localhost:8081  oberon.local\n").unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].name, "oberon.local:8081");
+        assert_eq!(rows[0].status, Status::Closed);
+    }
+
+    #[test]
     fn literal_name_allowlist() {
-        for name in ["dev", "Prod-1", "database.local", "a_b"] {
+        for name in ["dev", "Prod-1", "database.local", "a_b", "oberon.local:8081"] {
             assert!(safe_name(name));
         }
         for name in ["", "-a", "foo*", "foo?", "foo[", "foo\\bar", "a b", "a\n", "é"] {

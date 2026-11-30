@@ -80,10 +80,11 @@ jobs:
           Remove-Item Env:BORING_FORCE_INTERACTIVE,Env:BORING_NO_SPAWN,Env:DEBUG -ErrorAction SilentlyContinue
           @'
           [[tunnels]]
-          name = "dev"
-          host = "dev-server"
-          local = "127.0.0.1:9000"
-          remote = "localhost:9000"
+          name = "oberon.local:8081"
+          host = "oberon.local"
+          local = "8081"
+          remote = "localhost:8081"
+          mode = "local"
 
           [[tunnels]]
           name = "prod"
