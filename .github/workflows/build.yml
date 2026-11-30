@@ -34,13 +34,9 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           rustc +stable --version
           cargo +stable --version
-      - name: Generate initial lockfile if absent, test and build
+      - name: Test and build with committed lockfile
         shell: pwsh
         run: |
-          if (!(Test-Path Cargo.lock)) {
-            cargo +stable generate-lockfile
-            if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          }
           cargo +stable test --locked --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cargo +stable build --release --locked --target x86_64-pc-windows-msvc
@@ -73,6 +69,42 @@ jobs:
           go build -mod=readonly -ldflags "-X $module/internal/buildinfo.Version=0.18.2 -X $module/internal/buildinfo.Commit=1aaf343" -o dist/boring.exe ./cmd/boring
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           if ((& .\dist\boring.exe version).Trim() -ne 'boring 0.18.2') { throw 'Unexpected backend version' }
+      - name: Validate parser against real Windows CLI output
+        shell: pwsh
+        run: |
+          $fixtureDir = Join-Path $env:RUNNER_TEMP 'bt-fixture'
+          New-Item -ItemType Directory -Force $fixtureDir | Out-Null
+          $env:BORING_CONFIG = Join-Path $fixtureDir 'config.toml'
+          $env:BORING_SOCK = Join-Path $fixtureDir 'test.sock'
+          $env:BORING_LOG_FILE = Join-Path $fixtureDir 'test.log'
+          Remove-Item Env:BORING_FORCE_INTERACTIVE,Env:BORING_NO_SPAWN,Env:DEBUG -ErrorAction SilentlyContinue
+          @'
+          [[tunnels]]
+          name = "dev"
+          host = "dev-server"
+          local = "127.0.0.1:9000"
+          remote = "localhost:9000"
+
+          [[tunnels]]
+          name = "prod"
+          group = "work"
+          host = "prod-server"
+          local = "127.0.0.1:5432"
+          remote = "localhost:5432"
+          mode = "remote"
+
+          [[tunnels]]
+          name = "proxy"
+          group = "work"
+          host = "prod-server"
+          local = "127.0.0.1:1080"
+          mode = "socks"
+          '@ | Set-Content -Encoding utf8NoBOM $env:BORING_CONFIG
+          $env:BORING_TRAY_LIST_FIXTURE = Join-Path $fixtureDir 'list.txt'
+          & .\upstream\dist\boring.exe list | Set-Content -Encoding utf8NoBOM $env:BORING_TRAY_LIST_FIXTURE
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo +stable test --locked --target x86_64-pc-windows-msvc actual_windows_fixture_when_supplied
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Package development ZIP and notices
         shell: pwsh
         run: ./scripts/package.ps1

@@ -3,7 +3,6 @@ use crate::backend::{self, Request, ResultSnapshot};
 use crate::model::{Status, Tunnel};
 use std::cell::{Cell, RefCell};
 use std::mem::{size_of, zeroed};
-use std::os::windows::ffi::OsStrExt;
 use std::ptr::{null, null_mut};
 use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError};
 use std::thread;
@@ -89,7 +88,7 @@ fn update() {
         }
         !s.busy && Instant::now() >= s.next_poll
     });
-    if poll { submit(Request::Refresh); }
+    if poll && !MENU_OPEN.with(Cell::get) { submit(Request::Refresh); }
 }
 
 unsafe fn notify(hwnd: HWND, action: NOTIFY_ICON_MESSAGE) -> bool {
@@ -180,8 +179,8 @@ unsafe fn show_menu(hwnd: HWND) {
     let id = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, point.x, point.y, 0, hwnd, null()) as usize;
     DestroyMenu(menu);
     PostMessageW(hwnd, WM_NULL, 0, 0);
-    MENU_OPEN.with(|open| open.set(false));
-    // Menu may have been open while a timer refreshed the snapshot.
+    // Keep automatic polling paused during menu handling and confirmation dialogs.
+    // Menu may have been open while a pending result arrived.
     let still_current = STATE.with(|slot| slot.borrow().as_ref()
         .is_some_and(|s| !s.busy && s.rows == rows));
     match id {
@@ -210,6 +209,7 @@ unsafe fn show_menu(hwnd: HWND) {
         }
         _ => {}
     }
+    MENU_OPEN.with(|open| open.set(false));
 }
 
 unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {

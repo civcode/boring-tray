@@ -4,7 +4,7 @@
 
 A lightweight native Windows system tray frontend for [boring](https://github.com/alebeck/boring), inspired by [Tunnel Launcher (fyne-tunnels)](https://github.com/mevdschee/fyne-tunnels).
 
-> Experimental v0.0.1 source. Build and live Windows validation pending. Do not use for critical tunnels yet.
+> Experimental v0.0.1. Initial Windows CI compilation succeeded; live Windows tray and SSH validation are still pending. Do not use for critical tunnels yet.
 
 ## Development builds
 
@@ -26,6 +26,6 @@ See [GitHub Actions](https://github.com/civcode/boring-tray/actions/workflows/bu
 - [Build and release design](docs/BUILD-RELEASE.md)
 - [Validation and reliability plan](docs/TEST-PLAN.md)
 
-The prototype uses Rust and Microsoft's low-level windows-sys bindings, not a GUI framework. Windows 10/11 x64 is the design target. Current CI builds development artifacts on main pushes and manual dispatch; stable tag releases are deferred until acceptance testing. The initial CI run generates Cargo.lock if absent and uploads it for review/commit.
+The prototype uses Rust and Microsoft's low-level windows-sys bindings, not a GUI framework. Windows 10/11 x64 is the design target. Current CI builds development artifacts on main pushes and manual dispatch; stable tag releases are deferred until acceptance testing. Cargo.lock is committed and CI uses locked Cargo dependencies.
 
 MIT licensed; upstream boring and its dependencies retain their own licenses. Boring Tray is independent of both upstream projects.

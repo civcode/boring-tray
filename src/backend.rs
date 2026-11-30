@@ -83,6 +83,9 @@ fn run_cli(args: &[&str], timeout: Duration) -> Result<String, String> {
             if start.elapsed() >= timeout {
                 return Err("Backend command timed out; state may have changed.".to_string());
             }
+            // Check process exit before checking the pipe: otherwise a child could
+            // write its final bytes and exit between an empty peek and try_wait.
+            let status = child.try_wait().map_err(|_| "Cannot query backend process.")?;
             let mut available = 0_u32;
             // SAFETY: pipe owns a valid anonymous-pipe handle for the duration of this loop.
             let ok = unsafe {
@@ -101,7 +104,7 @@ fn run_cli(args: &[&str], timeout: Duration) -> Result<String, String> {
                 output.extend_from_slice(&buf[..read]);
                 continue;
             }
-            if let Some(status) = child.try_wait().map_err(|_| "Cannot query backend process.")? {
+            if let Some(status) = status {
                 if !status.success() {
                     return Err(format!("Backend command failed ({status}). See daemon log."));
                 }

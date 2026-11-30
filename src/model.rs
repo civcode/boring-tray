@@ -134,6 +134,18 @@ mod tests {
     }
 
     #[test]
+    fn actual_windows_fixture_when_supplied() {
+        let Some(path) = std::env::var_os("BORING_TRAY_LIST_FIXTURE") else { return; };
+        let raw = std::fs::read_to_string(path).expect("read real CLI fixture");
+        let rows = parse_list(&raw).expect("parse real CLI fixture");
+        assert_eq!(rows.len(), 3);
+        assert!(rows.iter().all(|row| row.status == Status::Closed));
+        assert!(rows.iter().any(|row| row.name == "dev" && row.group.as_deref() == Some("default")));
+        assert!(rows.iter().any(|row| row.name == "prod" && row.group.as_deref() == Some("work")));
+        assert!(rows.iter().any(|row| row.name == "proxy" && row.group.as_deref() == Some("work")));
+    }
+
+    #[test]
     fn literal_name_allowlist() {
         for name in ["dev", "Prod-1", "database.local", "a_b"] {
             assert!(safe_name(name));
