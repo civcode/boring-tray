@@ -15,10 +15,28 @@ pub struct Tunnel {
     pub group: Option<String>,
 }
 
+/// Upstream v0.18.2 requires an ASCII alphanumeric first character and
+/// forbids ASCII spaces and glob operators. Windows filepath.Match treats
+/// backslash literally, not as an escape. Reject control characters too:
+/// the line-oriented CLI and Win32 menu cannot represent them safely.
 pub fn safe_name(name: &str) -> bool {
     name.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
-        && name.len() <= 128
-        && name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b':'))
+        && !name.chars().any(|c| c.is_control() || matches!(c, ' ' | '*' | '?' | '['))
+}
+
+/// Win32 interprets '&' as a menu accelerator. Keep presentation separate
+/// from the original, exact name passed to the backend.
+pub fn menu_label(label: &str) -> String {
+    label.replace('&', "&&")
+}
+
+/// -a is implemented upstream as a wildcard that skips names containing
+/// the Windows path separator. Use literal patterns for bulk actions too.
+pub fn bulk_targets(rows: &[Tunnel], open: bool) -> Vec<&str> {
+    rows.iter()
+        .filter(|row| (row.status == Status::Closed) == open)
+        .map(|row| row.name.as_str())
+        .collect()
 }
 
 fn uptime(s: &str) -> bool {
@@ -52,7 +70,10 @@ pub fn parse_list(raw: &str) -> Result<Vec<Tunnel>, String> {
             continue;
         }
         if let Some(g) = line.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
-            if !safe_name(g) || (header && section_rows == 0) || (!header && group.is_some()) {
+            if !safe_name(g) {
+                return Err("Unsupported group name in boring list output.".into());
+            }
+            if (header && section_rows == 0) || (!header && group.is_some()) {
                 return Err(bad());
             }
             group = Some(g.to_owned());
@@ -74,7 +95,7 @@ pub fn parse_list(raw: &str) -> Result<Vec<Tunnel>, String> {
             return Err(bad());
         }
         if !safe_name(fields[1]) {
-            return Err("Unsupported tunnel name. Use ASCII letters, digits, dot, colon, underscore or hyphen, starting with a letter or digit (max 128 bytes).".into());
+            return Err("Unsupported tunnel name: start with an ASCII letter or digit; spaces, control characters and glob characters (* ? [) are not supported.".into());
         }
         let status = match fields[0] {
             "closed" => Status::Closed,
@@ -138,14 +159,25 @@ mod tests {
 
     #[test]
     fn actual_windows_fixture_when_supplied() {
-        let Some(path) = std::env::var_os("BORING_TRAY_LIST_FIXTURE") else { return; };
-        let raw = std::fs::read_to_string(path).expect("read real CLI fixture");
+        let Some(exe) = std::env::var_os("BORING_TRAY_LIST_EXE") else { return; };
+        let output = std::process::Command::new(exe).arg("list").output()
+            .expect("run actual Windows backend list");
+        assert!(output.status.success(), "backend list failed");
+        let raw = String::from_utf8(output.stdout).expect("UTF-8 CLI output");
         let rows = parse_list(&raw).expect("parse real CLI fixture");
-        assert_eq!(rows.len(), 3);
+        assert_eq!(rows.len(), 7);
         assert!(rows.iter().all(|row| row.status == Status::Closed));
-        assert!(rows.iter().any(|row| row.name == "oberon.local:8081" && row.group.as_deref() == Some("default")));
-        assert!(rows.iter().any(|row| row.name == "prod" && row.group.as_deref() == Some("work")));
-        assert!(rows.iter().any(|row| row.name == "proxy" && row.group.as_deref() == Some("work")));
+        for (name, group) in [
+            ("example.local:8081", "default"),
+            ("prod", "work"),
+            ("proxy", "work"),
+            ("dev/数据库", "team&ops"),
+            (r"dev\backup", "team&ops"),
+            ("dev&QA@v2+50%]", "team&ops"),
+            ("dev\"quoted'!", "team&ops"),
+        ] {
+            assert!(rows.iter().any(|row| row.name == name && row.group.as_deref() == Some(group)), "missing {name}");
+        }
     }
 
     #[test]
@@ -157,12 +189,37 @@ mod tests {
     }
 
     #[test]
-    fn literal_name_allowlist() {
-        for name in ["dev", "Prod-1", "database.local", "a_b", "oberon.local:8081"] {
-            assert!(safe_name(name));
+    fn upstream_literal_names() {
+        for name in [
+            "dev", "Prod-1", "database.local", "a_b", "example.local:8081",
+            "dev/数据库", r"dev\backup", r"dev\", "dev&QA@v2+50%]", "dev\"quoted'!",
+            "x=$test;|<>^~#{}", "a-äöü", "a🚀",
+        ] {
+            assert!(safe_name(name), "{name}");
+            let raw = format!("Status Name Local Remote Via\nclosed {name} 8081 -> localhost:8081 example.local\n");
+            assert_eq!(parse_list(&raw).unwrap()[0].name, name);
         }
-        for name in ["", "-a", "foo*", "foo?", "foo[", "foo\\bar", "a b", "a\n", "é"] {
-            assert!(!safe_name(name));
+        assert!(safe_name(&"a".repeat(1024)));
+        for name in ["", "-a", "foo*", "foo?", "foo[", "a b", "a\n", "a\t", "a\0", "é"] {
+            assert!(!safe_name(name), "{name:?}");
         }
+    }
+
+    #[test]
+    fn menu_escapes_ampersands_without_changing_original() {
+        let name = "dev&QA && test";
+        assert_eq!(menu_label(name), "dev&&QA &&&& test");
+        assert_eq!(menu_label("dev/数据库"), "dev/数据库");
+    }
+
+    #[test]
+    fn bulk_targets_include_literal_backslashes_and_correct_states() {
+        let rows = [
+            Tunnel { name: r"dev\backup".into(), status: Status::Closed, group: None },
+            Tunnel { name: "dev&QA".into(), status: Status::Open, group: None },
+            Tunnel { name: "dev/数据库".into(), status: Status::Reconnecting, group: None },
+        ];
+        assert_eq!(bulk_targets(&rows, true), vec![r"dev\backup"]);
+        assert_eq!(bulk_targets(&rows, false), vec!["dev&QA", "dev/数据库"]);
     }
 }

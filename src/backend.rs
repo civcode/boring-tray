@@ -1,5 +1,5 @@
 //! Windows subprocess adapter. No shell, no SSH implementation.
-use crate::model::{parse_list, safe_name, Tunnel};
+use crate::model::{bulk_targets, parse_list, safe_name, Tunnel};
 use std::io::Read;
 use std::os::windows::{io::AsRawHandle, process::CommandExt};
 use std::path::PathBuf;
@@ -72,7 +72,7 @@ fn run_cli(args: &[&str], timeout: Duration) -> Result<String, String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
-        .map_err(|_| "Cannot start adjacent boring.exe.")?;
+        .map_err(|e| format!("Cannot start adjacent boring.exe: {e}"))?;
     let mut pipe = child.stdout.take().expect("piped stdout");
     let handle = pipe.as_raw_handle() as HANDLE;
     let start = Instant::now();
@@ -141,8 +141,18 @@ fn change(request: &Request) -> Result<(), String> {
         Request::Refresh => return Ok(()),
         Request::Open(name) if safe_name(name) => ["open", name.as_str()],
         Request::Close(name) if safe_name(name) => ["close", name.as_str()],
-        Request::OpenAll => ["open", "-a"],
-        Request::CloseAll => ["close", "-a"],
+        Request::OpenAll | Request::CloseAll => {
+            let open = matches!(request, Request::OpenAll);
+            let rows = list()?;
+            let names = bulk_targets(&rows, open);
+            if names.is_empty() {
+                return Ok(());
+            }
+            // All names were validated by the parser; use exact patterns.
+            let mut args = vec![if open { "open" } else { "close" }];
+            args.extend(names);
+            return run_cli(&args, Duration::from_secs(35)).map(|_| ());
+        }
         _ => return Err("Unsafe tunnel name; refused.".into()),
     };
     run_cli(&args, Duration::from_secs(35)).map(|_| ())

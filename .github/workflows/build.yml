@@ -80,8 +80,8 @@ jobs:
           Remove-Item Env:BORING_FORCE_INTERACTIVE,Env:BORING_NO_SPAWN,Env:DEBUG -ErrorAction SilentlyContinue
           @'
           [[tunnels]]
-          name = "oberon.local:8081"
-          host = "oberon.local"
+          name = "example.local:8081"
+          host = "example.local"
           local = "8081"
           remote = "localhost:8081"
           mode = "local"
@@ -100,12 +100,63 @@ jobs:
           host = "prod-server"
           local = "127.0.0.1:1080"
           mode = "socks"
+
+          [[tunnels]]
+          name = "dev/数据库"
+          group = "team&ops"
+          host = "example.local"
+          local = "8082"
+          remote = "localhost:8082"
+
+          [[tunnels]]
+          name = 'dev\backup'
+          group = "team&ops"
+          host = "example.local"
+          local = "8083"
+          remote = "localhost:8083"
+
+          [[tunnels]]
+          name = "dev&QA@v2+50%]"
+          group = "team&ops"
+          host = "example.local"
+          local = "8084"
+          remote = "localhost:8084"
+
+          [[tunnels]]
+          name = "dev\"quoted'!"
+          group = "team&ops"
+          host = "example.local"
+          local = "8085"
+          remote = "localhost:8085"
           '@ | Set-Content -Encoding utf8NoBOM $env:BORING_CONFIG
-          $env:BORING_TRAY_LIST_FIXTURE = Join-Path $fixtureDir 'list.txt'
-          & .\upstream\dist\boring.exe list | Set-Content -Encoding utf8NoBOM $env:BORING_TRAY_LIST_FIXTURE
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:BORING_TRAY_LIST_EXE = (Resolve-Path .\upstream\dist\boring.exe).Path
           cargo +stable test --locked --target x86_64-pc-windows-msvc actual_windows_fixture_when_supplied
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Validate exact Windows glob semantics against pinned upstream
+        shell: pwsh
+        run: |
+          Copy-Item scripts/name_match_test.go upstream/cmd/boring/tray_name_match_test.go
+          Push-Location upstream
+          try {
+            go test ./cmd/boring -run '^TestTrayLiteralNames
+      - name: Package development ZIP and notices
+        shell: pwsh
+        run: ./scripts/package.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: boring-tray-windows-x64
+          path: |
+            dist/*.zip
+            dist/*.sha256
+            Cargo.lock
+          if-no-files-found: error
+          retention-days: 14
+ -count=1 -v
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          } finally {
+            Pop-Location
+            Remove-Item upstream/cmd/boring/tray_name_match_test.go
+          }
       - name: Package development ZIP and notices
         shell: pwsh
         run: ./scripts/package.ps1

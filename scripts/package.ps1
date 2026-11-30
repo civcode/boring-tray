@@ -63,7 +63,7 @@ foreach ($license in @('LICENSE-MIT','LICENSE-APACHE','COPYRIGHT')) {
     'Target: x86_64-pc-windows-msvc'
     'Experimental development artifact, not a validated stable release.'
 ) | Set-Content -Encoding utf8 (Join-Path $stage 'BUILD-INFO.txt')
-$zip = Join-Path $root 'dist/boring-tray-v0.0.2-windows-x64.zip'
+$zip = Join-Path $root 'dist/boring-tray-v0.0.3-windows-x64.zip'
 Compress-Archive -Path "$stage/*" -DestinationPath $zip -Force
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 "$hash  $([IO.Path]::GetFileName($zip))" | Set-Content -Encoding ascii "$zip.sha256"

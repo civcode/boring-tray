@@ -1,6 +1,6 @@
 //! Native Win32 tray prototype. UI owns all HWND/HMENU state; one worker owns CLI work.
 use crate::backend::{self, Request, ResultSnapshot};
-use crate::model::{Status, Tunnel};
+use crate::model::{menu_label, Status, Tunnel};
 use std::cell::{Cell, RefCell};
 use std::mem::{size_of, zeroed};
 use std::ptr::{null, null_mut};
@@ -103,7 +103,7 @@ unsafe fn notify(hwnd: HWND, action: NOTIFY_ICON_MESSAGE) -> bool {
 
 unsafe fn item(menu: HMENU, id: usize, label: &str, disabled: bool, checked: bool) {
     let flags = MF_STRING | if disabled { MF_GRAYED } else { 0 } | if checked { MF_CHECKED } else { 0 };
-    AppendMenuW(menu, flags, id, wide(label).as_ptr());
+    AppendMenuW(menu, flags, id, wide(&menu_label(label)).as_ptr());
 }
 unsafe fn sep(menu: HMENU) {
     AppendMenuW(menu, MF_SEPARATOR, 0, null());

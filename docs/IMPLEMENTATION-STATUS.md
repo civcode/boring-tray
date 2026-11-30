@@ -22,3 +22,7 @@ Design adjustments: windows-sys rather than higher-level windows crate for direc
 ## v0.0.2 follow-up
 
 Fix for the reported Status unavailable with a hostname:port tunnel name. The frontend now accepts literal colons, shows an explicit diagnostic for unsupported names, clears stale errors on successful refresh, and includes a regression test with the reported name format. The Windows fixture uses the same TOML shape. Build and live Windows confirmation are separate; the results above refer to v0.0.1.
+
+## v0.0.3 name compatibility
+
+Removed the artificial allowlist and 128-byte name limit; kept upstream constraints and control-character rejection. Added literal menu label escaping, exact-name bulk selection, regression tests and expanded Windows backend fixture. Backend unchanged. Live menu and SSH operations still need Windows desktop validation.
